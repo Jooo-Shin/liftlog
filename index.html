@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lift log">
+<meta name="theme-color" content="#121416">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Lift log</title>
+<meta name="description" content="A phone-first gym logger. You enter the weight, reps and reps-in-reserve of each set, and it shows the next set's weight, reps and rest time with a countdown, using double-progression rules toward fixed targets. Dark iron and chalk look with large condensed numbers, like a gym whiteboard or set tracker app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: terse coach at the rack, Korean, numbers first
+   IDEA: the gym whiteboard + plate: one huge "next set" line you read from 2 m away
+   PICTURE: the next-set card with weight × reps and a draining rest bar
+   COLOUR and TYPE: iron charcoal / chalk white, competition-plate red accent; Barlow Condensed numbers, Noto Sans KR text
+   LAYOUT: one column; day tabs, next-set card, input, today's exercises, targets, history, settings */
+:root{color-scheme:light dark;--bg:light-dark(#eef0ee,#121416);--card:light-dark(#ffffff,#1c2024);--ink:light-dark(#15181b,#eef0ee);--mute:light-dark(#5b6570,#9aa5ae);--line:light-dark(#d5dad8,#2c3238);--red:#d42a2a;--steel:light-dark(#3d4a55,#8fa3b3);--ok:light-dark(#1f7a4d,#4cc38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{font:700 32px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h2{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:28px 0 10px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.st{font-size:13px;color:var(--mute)}
+.tabs{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;white-space:nowrap;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.tab{flex:none;font:600 18px "Barlow Condensed",sans-serif}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab .sg{font-size:12px;color:var(--red);margin-left:4px}
+.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.tog input{width:22px;height:22px;accent-color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.hero{background:light-dark(#15181b,#0b0d0f);color:#eef0ee;border:0;position:relative;overflow:hidden}
+.hero .ex{font:600 22px/1.1 "Barlow Condensed",sans-serif}
+.hero .sn{color:#9aa5ae;font-size:14px}
+.big{font:700 clamp(56px,17vw,96px)/.95 "Barlow Condensed",sans-serif;margin:10px 0 4px;white-space:nowrap}
+.big small{font-size:.38em;color:#9aa5ae;font-weight:600}
+.big .x{color:var(--red);padding:0 .08em}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font:600 20px "Barlow Condensed",sans-serif}
+.meta span b{color:#fff}.meta span{color:#9aa5ae}
+.why{font-size:14px;color:#c9d1d6;margin-top:8px}
+.rest{margin-top:14px}
+.bar{height:10px;border-radius:5px;background:#2c3238;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);width:0;transition:width .25s linear}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.clock{font:700 40px "Barlow Condensed",sans-serif}
+.clock.go{color:var(--red)}
+.alts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.alts:empty{display:none}.hero .alt{min-height:36px;font-size:14px;padding:0 10px}.hero .alt.on{background:var(--red);border-color:var(--red)}
+.hero button{background:#252a2f;border-color:#3a4249;color:#eef0ee}
+.in{margin-top:12px;display:grid;gap:12px}
+.fld{display:grid;grid-template-columns:5em 44px minmax(0,1fr) 44px;gap:6px;align-items:center}
+.fld label{font-size:14px;color:var(--mute)}
+.fld input{height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center;font:700 26px "Barlow Condensed",sans-serif;width:100%}
+.fld button{padding:0;font-size:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:1 0 44px;font:600 18px "Barlow Condensed",sans-serif}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.go-btn{background:var(--red);border-color:var(--red);color:#fff;font:700 22px "Barlow Condensed",sans-serif;min-height:56px;width:100%}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 button{flex:1}
+.list{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;padding:10px 14px;height:auto}
+.it.on{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.it .nm{font-weight:500}.it .pl{font-size:13px;color:var(--mute)}
+.sets{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.sets span{font:600 15px "Barlow Condensed",sans-serif;padding:2px 8px;border-radius:6px;background:var(--bg);white-space:nowrap}
+.done{color:var(--ok);font-size:13px}
+.tg{display:grid;gap:10px}
+.tg .card{padding:14px}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--steel)}
+.meter i.hit{background:var(--ok)}
+details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.hist{display:grid;gap:8px}
+.hist .card{padding:12px 14px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left}
+td input,td select{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 6px;font-size:16px}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute)}
+.sc{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.sheet{position:fixed;left:0;right:0;bottom:0;padding:10px;z-index:5;background:rgba(0,0,0,.35)}.sheet .card{max-width:640px;margin:0 auto}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.bar i,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Lift log</h1><span class="st" id="st">불러오는 중…</span></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <label class="tog"><input type="checkbox" id="sleep"> 어젯밤 6시간 미만 잤음 (RIR 0까지 안 밀고, 쉬는 시간 +30초)</label>
+
+  <section class="card hero" style="margin-top:12px" aria-live="polite">
+    <div class="sn" id="sn"></div>
+    <div class="ex" id="exn"></div>
+    <div class="alts" id="alts"></div>
+    <div class="big" id="big"></div>
+    <div class="meta" id="meta"></div>
+    <div class="why" id="why"></div>
+    <div class="rest" id="restbox" hidden>
+      <div class="sn" style="margin-bottom:6px">쉬는 시간 · 0이 되면 위 세트 시작</div>
+      <div class="bar"><i id="barI"></i></div>
+      <div class="rrow"><span class="clock" id="clock">0:00</span>
+        <span class="row2" style="flex:none"><button id="add30">+30초</button><button id="skip">끝</button></span></div>
+    </div>
+  </section>
+
+  <section class="card in" aria-label="방금 한 세트 입력">
+    <div class="fld"><label for="w">무게 <span id="unit"></span></label><button id="wm" aria-label="무게 내리기">−</button><input id="w" inputmode="decimal"><button id="wp" aria-label="무게 올리기">+</button></div>
+    <div class="fld"><label for="r">횟수</label><button id="rm" aria-label="횟수 내리기">−</button><input id="r" inputmode="numeric"><button id="rp" aria-label="횟수 올리기">+</button></div>
+    <div><div class="note" style="margin-bottom:6px">RIR (더 할 수 있었던 횟수)</div><div class="chips" id="rir"></div></div>
+    <button class="go-btn" id="log">이 세트 기록</button>
+    <div class="row2"><button id="undo">세트 취소</button><button id="extra">+1세트</button><button id="skw" hidden>웜업 건너뛰기</button><button id="copy">GPT용 복사</button></div>
+  </section>
+
+  <h2>오늘 운동</h2>
+  <div class="list" id="list"></div>
+
+  <h2>목표</h2>
+  <p class="note" id="tnote"></p>
+  <div class="tg" id="targets"></div>
+
+  <h2>최근 기록</h2>
+  <div class="hist" id="hist"></div>
+
+  <details><summary>설정: 운동·세트·쉬는 시간·목표 바꾸기</summary>
+    <p class="note">숫자를 바꾸고 저장하면 다음 세트 계산에 바로 반영돼요. 무게 단위가 기계마다 다르면 단위 칸을 바꾸세요.</p>
+    <div class="scroll"><table id="cfg"></table></div>
+    <div class="row2" style="margin-top:10px"><button id="addEx">이 날에 운동 추가</button><button id="saveCfg" class="go-btn" style="min-height:44px;font-size:18px">설정 저장</button></div>
+  </details>
+  <details><summary>백업 · 복원</summary>
+    <p class="note">기록은 이 폰에만 있어요. 가끔 "백업 복사"를 눌러 메모나 나에게 보내는 메일에 붙여넣어 두세요. 폰을 바꾸면 그 글을 아래 칸에 붙여넣고 "복원".</p>
+    <div class="row2"><button id="bk">백업 복사</button><button id="rs">복원</button></div>
+    <textarea id="bkt" rows="4" style="width:100%;margin-top:8px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)" placeholder="복원할 백업 글을 여기 붙여넣기"></textarea>
+  </details>
+</div>
+<div class="sheet" id="sheet" hidden><div class="card in">
+  <b id="shT"></b>
+  <div class="fld"><label for="ew">무게</label><span></span><input id="ew" inputmode="decimal"><span></span></div>
+  <div class="fld"><label for="er">횟수</label><span></span><input id="er" inputmode="numeric"><span></span></div>
+  <div class="fld"><label for="eq">RIR</label><span></span><input id="eq" inputmode="numeric"><span></span></div>
+  <label class="tog"><input type="checkbox" id="ewu"> 웜업 세트</label>
+  <div class="row2"><button id="esv" class="go-btn" style="min-height:44px;font-size:18px">저장</button><button id="edl">삭제</button><button id="ecl">닫기</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const DEF_PROGRAM={days:[{id:"LA",name:"Lower A"},{id:"UA",name:"Upper A"},{id:"LB",name:"Lower B"},{id:"UB",name:"Upper B"}],
+ex:[
+{id:"chest",day:"UA",name:"Chest Press (Nautilus)",sets:4,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:150,start:70},
+{id:"rowA",day:"UA",name:"Lever Row (한쪽)",sets:3,lo:10,hi:12,rir:1,inc:5,unit:"lb",rest:120,start:25},
+{id:"latA",day:"UA",name:"Lat Pulldown",sets:3,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:120,start:60},
+{id:"crunchA",day:"UA",name:"Cable Crunch",sets:2,lo:12,hi:15,rir:2,inc:10,unit:"lb",rest:75,start:0},
+{id:"pend",day:"LA",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,start:45},
+{id:"rdl",day:"LA",name:"RDL (한쪽)",sets:3,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:150,start:35},
+{id:"curlS",day:"LA",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
+{id:"curlSA",day:"LA",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
+{id:"extA",day:"LA",name:"Leg Extension",sets:2,lo:10,hi:15,rir:1,inc:10,unit:"lb",rest:90,start:0},
+{id:"shp",day:"UB",name:"Shoulder Press",sets:3,lo:8,hi:10,rir:1,inc:10,unit:"lb",rest:150,start:0},
+{id:"rowB",day:"UB",name:"Lever Row (한쪽)",sets:3,lo:10,hi:12,rir:1,inc:5,unit:"lb",rest:120,start:25},
+{id:"latB",day:"UB",name:"Lat Pulldown",sets:2,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:120,start:60},
+{id:"bcurl",day:"UB",name:"Barbell Curl (한쪽)",sets:2,lo:8,hi:12,rir:1,inc:2.5,unit:"lb",rest:90,start:0},
+{id:"tri",day:"UB",name:"Cable Triceps",sets:2,lo:10,hi:15,rir:1,inc:5,unit:"lb",rest:75,start:0},
+{id:"pendB",day:"LB",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,start:45},
+{id:"curlL",day:"LB",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
+{id:"curlSB",day:"LB",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
+{id:"extB",day:"LB",name:"Leg Extension",sets:3,lo:10,hi:15,rir:1,inc:10,unit:"lb",rest:90,start:0},
+{id:"add",day:"LB",name:"Inner / Outer Thigh",sets:2,lo:12,hi:15,rir:1,inc:10,unit:"lb",rest:75,start:0}]};
+const DEF_TARGETS={note:"Claude 제안 (12/7), Joo 확인 전. 설정에서 바꿀 수 있음",items:[
+{ex:"pend",label:"3개월 (~3월 초)",w:45,r:10,sets:4,rir:1},
+{ex:"pend",label:"6개월 (~6월)",w:70,r:10,sets:1,rir:1}]};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmt=n=>(+n).toFixed(1).replace(/\.0$/,"");
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2200)};
+
+let db=null, program=DEF_PROGRAM, targets=DEF_TARGETS, sessions=[], day=null, exId=null, rirSel=1, extra={}, sess=null, rest=null, local=true;
+
+const LS={get(k){try{return JSON.parse(localStorage.getItem("liftlog:"+k))}catch(e){return null}},set(k,v){try{localStorage.setItem("liftlog:"+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- writes: one at a time per doc ---------- */
+const q={};
+function save(path,data){
+  if(!db){ if(path.startsWith("sessions/")){const all=LS.get("sessions")||{};all[path]=data;LS.set("sessions",all)} else LS.set(path,data); return Promise.resolve() }
+  q[path]=(q[path]||Promise.resolve()).then(()=>db.doc(path).set(JSON.parse(JSON.stringify(data)))).catch(e=>{toast("저장 실패: "+(e&&e.code||"오류")+". 다시 기록해 주세요")});
+  return q[path];
+}
+
+/* ---------- program helpers ---------- */
+const exOf=id=>program.ex.find(e=>e.id===id);
+const dayEx=d=>program.ex.filter(e=>e.day===d);
+let selG=(()=>{try{return JSON.parse(localStorage.getItem("liftlog:sel"))||{}}catch(e){return {}}})();
+let pick={};
+function activeOf(d,g){ const m=dayEx(d).filter(x=>x.grp===g); const pk=pick[d+"|"+g]&&m.find(x=>x.id===pick[d+"|"+g]); if(pk)return pk; const used=m.find(x=>setsToday(x.id).length||warmToday(x.id).length); if(used)return used;
+  const s=selG[d+"|"+g]&&m.find(x=>x.id===selG[d+"|"+g]); if(s)return s;
+  for(const ss of sessions){ const hit=m.find(x=>(ss.sets||[]).some(v=>v.ex===x.id)); if(hit)return hit } return m[0] }
+function slots(d){ const out=[],seen={}; for(const e of dayEx(d)){ if(!e.grp){out.push(e);continue} if(seen[e.grp])continue; seen[e.grp]=1; out.push(activeOf(d,e.grp)) } return out }
+const setsToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&!s.wu):[]);
+const warmToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&s.wu):[]);
+let skipWU={};
+const nWU=e=>e.wu!=null&&e.wu!==""?+e.wu:(slots(e.day)[0]===e?2:1);
+const plan=e=>e.sets+(extra[e.id]||0);
+function lastSets(id){ for(const s of sessions){ if(sess&&s.id===sess.id)continue; const me=exOf(id); const x=(s.sets||[]).filter(v=>!v.wu&&(v.ex===id||(me&&exOf(v.ex)&&exOf(v.ex).name===me.name&&exOf(v.ex).unit===me.unit))); if(x.length)return {date:s.date,sets:x}} return null }
+const order=["LA","UA","LB","UB"];
+const WD={1:"LA",2:"UA",5:"LB",6:"UB"};
+function suggestDay(){ const w=WD[new Date().getDay()]; if(w)return w; const prev=sessions.find(s=>!sess||s.id!==sess.id); if(!prev)return "LA"; const i=order.indexOf(prev.day); return order[(i+1)%order.length] }
+
+/* ---------- the coach ---------- */
+function coach(e){ const c=coachWork(e); const n=setsToday(e.id).length, k=warmToday(e.id).length, W=nWU(e);
+  if(!c||n>0||k>=W||skipWU[e.id]) return c;
+  const P=W===1?[[.6,6]]:W===2?[[.5,8],[.75,4]]:[[.4,8],[.6,5],[.8,3]]; const pr=P[Math.min(k,P.length-1)];
+  const inc=+e.inc||5, w=Math.max(0,Math.round(c.w*pr[0]/inc)*inc);
+  return {w,r:pr[1],rir:3,rest:60,wu:true,why:"웜업 "+(k+1)+"/"+W+": 본세트 "+fmt(c.w)+"×"+c.r+"의 약 "+Math.round(pr[0]*100)+"%. 힘 빼고 가볍게 (진도 계산에는 안 들어감)."}; }
+function coachWork(e){
+  const sleep=$("sleep").checked, tr=e.rir+(sleep?1:0), done=setsToday(e.id), n=done.length, inc=+e.inc||5;
+  const mid=Math.round((e.lo+e.hi)/2);
+  if(n===0){
+    const L=lastSets(e.id);
+    if(!L) return {w:+e.start||0,r:mid,rir:tr,rest:e.rest,why:e.start?"첫 기록. 시작 무게로 "+mid+"회, RIR "+tr+"에 맞춰 보세요.":"첫 기록. 편한 무게로 "+mid+"회 하고 실제 무게를 적어 주세요."};
+    const work=L.sets.slice(0,e.sets), top=L.sets[0];
+    const allHit=work.length>=e.sets && work.every(s=>s.r>=e.hi && s.q>=e.rir);
+    if(allHit && !sleep) return {w:top.w+inc,r:e.lo,rir:tr,rest:e.rest,why:L.date+"에 "+work.length+"세트 모두 "+e.hi+"회를 채움 → +"+fmt(inc)+" "+e.unit+", "+e.lo+"회부터."};
+    if(top.r<e.lo-1) return {w:Math.max(0,top.w-inc),r:mid,rir:tr,rest:e.rest,why:"지난번 첫 세트 "+top.r+"회로 범위("+e.lo+"–"+e.hi+") 밑 → 한 칸 내려서 다시."};
+    const r=Math.min(e.hi,Math.max(e.lo,top.r+(sleep?0:1)));
+    return {w:top.w,r,rir:tr,rest:e.rest,why:L.date+" 첫 세트 "+fmt(top.w)+"×"+top.r+(sleep?" → 잠 부족, 같은 무게·같은 횟수.":" → 같은 무게로 1회 더.")};
+  }
+  if(n>=plan(e)) return null;
+  const L=done[n-1], rpi=e.lo>=10?3:2;
+  let pred=L.r+L.q-tr-1, w=L.w, r, why, rs=e.rest;
+  const say=L.r+"회 RIR "+L.q;
+  if(pred>e.hi){ w=L.w+inc; r=Math.min(e.hi,Math.max(e.lo,pred-rpi)); why=say+" → 여유 많음, +"+fmt(inc)+" "+e.unit+"." }
+  else if(pred<e.lo-1){ w=Math.max(0,L.w-inc); r=Math.min(e.hi,Math.max(e.lo,pred+rpi)); why=say+" → 범위 밑으로 떨어질 것 같아 −"+fmt(inc)+" "+e.unit+"." }
+  else { r=Math.min(e.hi,Math.max(e.lo,pred)); why=say+" → 같은 무게, 피로 감안 "+r+"회." }
+  if(L.q<=0){rs+=60;why+=" 실패 지점이었으니 +60초 쉬기."}
+  else if(L.q<tr){rs+=30;why+=" 목표 RIR보다 힘들었으니 +30초."}
+  else if(L.q>=tr+2){rs=Math.max(60,rs-15)}
+  if(sleep)rs+=30;
+  if(L.r<e.lo&&n>1&&done[n-2].r-L.r>=3){rs+=30}
+  return {w,r,rir:tr,rest:rs,why};
+}
+
+/* ---------- render ---------- */
+function curEx(){ const list=slots(day); if(!exId||!list.find(e=>e.id===exId)){ exId=(list.find(e=>setsToday(e.id).length<plan(e))||list[0]||{}).id } return exOf(exId) }
+function render(){
+  const sg=suggestDay();
+  $("tabs").innerHTML=program.days.map(d=>`<button class="tab ${d.id===day?"on":""}" data-d="${esc(d.id)}" role="tab" aria-selected="${d.id===day}">${esc(d.name)}${d.id===sg&&!sess?'<span class="sg">다음</span>':""}</button>`).join("");
+  const e=curEx();
+  if(!e){$("exn").textContent="이 날에 운동이 없어요. 설정에서 추가하세요.";$("big").textContent="";return}
+  const c=coach(e), n=setsToday(e.id).length;
+  $("exn").textContent=e.name;
+  const gm=e.grp?dayEx(day).filter(x=>x.grp===e.grp):[];
+  $("alts").innerHTML=gm.length>1?gm.map(x=>`<button class="alt ${x.id===e.id?"on":""}" data-a="${esc(x.id)}" aria-pressed="${x.id===e.id}">${esc(x.name)}</button>`).join(""):"";
+  $("unit").textContent="("+e.unit+")";
+  if(c){
+    $("sn").textContent=c.wu?"웜업 "+(warmToday(e.id).length+1)+" / "+nWU(e)+" (본세트 전)":"다음: "+(n+1)+"세트 / "+plan(e);
+    $("big").innerHTML=`${esc(fmt(c.w))}<small>${esc(e.unit)}</small><span class="x">×</span>${c.r}`;
+    $("meta").innerHTML=`${/한쪽/.test(e.name)?`<span><b>한쪽</b> 기준</span>`:""}${c.wu?`<span><b>웜업</b></span>`:`<span>RIR <b>${c.rir}</b></span><span>범위 <b>${e.lo}–${e.hi}회</b></span>`}`;
+    $("why").textContent=c.why;
+    if(document.activeElement!==$("w")&&document.activeElement!==$("r")){$("w").value=fmt(c.w);$("r").value=c.r}
+    rirSel=c.rir;
+  }
+  $("skw").hidden=!(c&&c.wu);
+  if(!c){
+    const nx=slots(day).find(x=>setsToday(x.id).length<plan(x));
+    $("sn").textContent=plan(e)+"세트 끝";
+    $("big").innerHTML=`<small>${nx?"다음 운동으로":"오늘 끝 👏".replace(" 👏","")}</small>`;
+    $("meta").innerHTML=nx?`<span>다음 <b>${esc(nx.name)}</b></span>`:"";
+    $("why").textContent=nx?"아래 목록에서 다음 운동을 누르거나, '세트 하나 더'로 계속.":"GPT용 복사로 오늘 기록을 ChatGPT에 붙여넣을 수 있어요.";
+  }
+  $("rir").innerHTML=[0,1,2,3,4].map(v=>`<button class="chip ${v===rirSel?"on":""}" data-v="${v}" aria-pressed="${v===rirSel}">${v}${v===4?"+":""}</button>`).join("");
+  $("list").innerHTML=slots(day).map(x=>{const s=setsToday(x.id), f=s.length>=plan(x);
+    return `<button class="it ${x.id===exId?"on":""}" data-e="${esc(x.id)}"><span class="nm">${esc(x.name)}</span><span class="pl num">${s.length}/${plan(x)}${f?' <span class="done">완료</span>':""}</span>
+    <span class="sets">${(sess?sess.sets.map((v,i)=>v.ex===x.id?`<span class="sc" data-sid="${esc(sess.id)}" data-i="${i}" ${v.wu?'style="opacity:.6"':""}>${v.wu?"W ":""}${esc(fmt(v.w))}-${v.r}-${v.q}</span>`:"").join(""):"")||'<span class="note" style="background:none;padding:0">'+x.sets+'×'+x.lo+'–'+x.hi+'회 · '+fmt(lastSets(x.id)?lastSets(x.id).sets[0].w:x.start)+' '+esc(x.unit)+'</span>'}</span></button>`}).join("");
+  renderTargets(); renderHist();
+}
+function best(id){ const e=exOf(id); let b=null; for(const s of sessions) for(const v of (s.sets||[])) { if(v.wu)continue; const x=exOf(v.ex); if(v.ex===id||(x&&e&&x.name===e.name)) if(!b||v.w>b.w||(v.w===b.w&&v.r>b.r)) b=v } return b }
+function renderTargets(){
+  $("tnote").textContent=targets.note||"";
+  $("targets").innerHTML=(targets.items||[]).map(t=>{const e=exOf(t.ex), b=best(t.ex);
+    const pct=b?Math.min(100,Math.round(100*(b.w*(1+b.r/30))/(t.w*(1+t.r/30)||1))):0, hit=b&&b.w>=t.w&&b.r>=t.r;
+    return `<div class="card"><div class="top"><b>${esc(e?e.name:t.ex)}</b><span class="st">${esc(t.label)}</span></div>
+    <div class="num" style="font-size:22px;font-weight:600">목표 ${esc(fmt(t.w))} ${esc(e?e.unit:"")} · ${t.sets}×${t.r} · RIR ${t.rir}</div>
+    <div class="meter"><i class="${hit?"hit":""}" style="width:${pct}%"></i></div>
+    <div class="note">${b?"지금 최고: "+esc(fmt(b.w))+"×"+b.r+" (RIR "+b.q+") · "+pct+"%":"아직 기록 없음"}${hit?" · 한 세트는 달성":""}</div></div>`}).join("")||'<p class="note">목표 없음</p>';
+}
+function renderHist(){
+  const rows=sessions.slice(0,12);
+  $("hist").innerHTML=rows.length?rows.map(s=>{const by={};(s.sets||[]).forEach((v,i)=>(by[v.ex]=by[v.ex]||[]).push([v,i]));
+    const dn=(program.days.find(d=>d.id===s.day)||{}).name||s.day;
+    return `<div class="card"><b>${esc(s.date)} · ${esc(dn)}</b>${s.sleepLow?' <span class="note">잠 부족</span>':""}<br>${Object.keys(by).map(k=>esc((exOf(k)||{}).name||k)+" "+by[k].map(([v,i])=>`<span class="sc" data-sid="${esc(s.id)}" data-i="${i}">${v.wu?"W":""}${esc(fmt(v.w))}-${v.r}-${v.q}</span>`).join(" ")).join("<br>")}</div>`}).join(""):'<p class="note">아직 기록이 없어요. 첫 세트를 기록하면 여기 쌓여요.</p>';
+}
+function renderCfg(){
+  const fs=[["name","운동"],["sets","세트"],["lo","최소"],["hi","최대"],["rir","RIR"],["inc","올림폭"],["unit","단위"],["rest","쉬기(초)"],["start","시작무게"],["wu","웜업수"],["grp","교체그룹"]];
+  const tg=(targets.items||[]);
+  $("cfg").innerHTML=`<tr>${fs.map(f=>`<th>${f[1]}</th>`).join("")}<th></th></tr>`+dayEx(day).map(e=>`<tr data-id="${esc(e.id)}">${fs.map(f=>`<td><input data-f="${f[0]}" value="${esc(e[f[0]])}" ${f[0]==="name"?'style="min-width:9em"':'style="min-width:3.6em" inputmode="decimal"'} aria-label="${f[1]}"></td>`).join("")}<td><button data-del="${esc(e.id)}" aria-label="삭제">✕</button></td></tr>`).join("")
+   +`<tr><th colspan="10" style="padding-top:14px">목표 (운동 id · 이름표 · 무게 · 횟수 · 세트 · RIR)</th></tr>`+tg.map((t,i)=>`<tr data-t="${i}"><td><select data-f="ex">${program.ex.map(e=>`<option value="${esc(e.id)}" ${e.id===t.ex?"selected":""}>${esc(e.name)} (${esc(e.day)})</option>`).join("")}</select></td>${["label","w","r","sets","rir"].map(f=>`<td><input data-f="${f}" value="${esc(t[f])}" aria-label="${f}"></td>`).join("")}<td colspan="3"></td><td><button data-tdel="${i}" aria-label="목표 삭제">✕</button></td></tr>`).join("")
+   +`<tr><td colspan="10"><button id="addT">목표 추가</button></td></tr>`;
+}
+
+/* ---------- rest timer ---------- */
+let ac=null;
+function beep(){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.35)}catch(e){} try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function startRest(sec){ rest={end:Date.now()+sec*1000,total:sec,rang:false}; $("restbox").hidden=false; tick() }
+function tick(){ if(!rest)return; const left=Math.round((rest.end-Date.now())/1000), l=Math.max(0,left);
+  $("clock").textContent=(left<0?"+":"")+Math.floor(Math.abs(left)/60)+":"+String(Math.abs(left)%60).padStart(2,"0")+(left<=0?" 시작!":"");
+  $("clock").classList.toggle("go",left<=0); $("barI").style.width=(100*(1-l/rest.total))+"%";
+  if(left<=0&&!rest.rang){rest.rang=true;beep()} }
+setInterval(tick,500);
+$("add30").onclick=()=>{if(rest){rest.end+=30000;rest.total+=30;rest.rang=false;tick()}};
+$("skip").onclick=()=>{rest=null;$("restbox").hidden=true};
+
+/* ---------- actions ---------- */
+function ensureSess(){ const id=today()+"_"+day; if(!sess||sess.id!==id){ sess=sessions.find(s=>s.id===id)||{id,date:today(),day,sleepLow:$("sleep").checked,sets:[]}; if(!sessions.includes(sess)){sessions.unshift(sess)} } }
+function pickDay(d){ day=d; exId=null; const id=today()+"_"+d; sess=sessions.find(s=>s.id===id)||null; if(sess)$("sleep").checked=!!sess.sleepLow; render(); renderCfg() }
+$("tabs").onclick=ev=>{const b=ev.target.closest("[data-d]");if(b)pickDay(b.dataset.d)};
+$("hist").onclick=ev=>{const c=ev.target.closest("[data-sid]");if(c)openEdit(c.dataset.sid,+c.dataset.i)};
+$("list").onclick=ev=>{const sc=ev.target.closest("[data-sid]");if(sc){openEdit(sc.dataset.sid,+sc.dataset.i);return}const b=ev.target.closest("[data-e]");if(b){exId=b.dataset.e;$("w").blur();$("r").blur();render();window.scrollTo({top:0,behavior:"smooth"})}};
+$("rir").onclick=ev=>{const b=ev.target.closest("[data-v]");if(b){rirSel=+b.dataset.v;$("rir").querySelectorAll(".chip").forEach(c=>{c.classList.toggle("on",+c.dataset.v===rirSel);c.setAttribute("aria-pressed",+c.dataset.v===rirSel)})}};
+const step=(id,d)=>{const e=exOf(exId);const x=$(id);const v=(parseFloat(x.value)||0)+d*(id==="w"?(+e.inc||5):1);x.value=fmt(Math.max(0,v))};
+$("wm").onclick=()=>step("w",-1);$("wp").onclick=()=>step("w",1);$("rm").onclick=()=>step("r",-1);$("rp").onclick=()=>step("r",1);
+$("sleep").onchange=()=>{if(sess){sess.sleepLow=$("sleep").checked;save("sessions/"+sess.id,sess)}render()};
+$("log").onclick=()=>{
+  const e=exOf(exId); if(!e)return; const w=parseFloat($("w").value), r=parseInt($("r").value,10);
+  if(!(w>=0)||!(r>0)){toast("무게와 횟수를 확인해 주세요");return}
+  try{ac=ac||new AudioContext();ac.resume&&ac.resume()}catch(x){}
+  const isWU=!!(coach(e)||{}).wu; ensureSess(); const rec={ex:e.id,w,r,q:rirSel,t:Date.now()}; if(isWU)rec.wu=true; sess.sets.push(rec); sess.sleepLow=$("sleep").checked;
+  save("sessions/"+sess.id,sess);
+  const c=coach(e); $("w").blur();$("r").blur();
+  if(c){startRest(isWU?(c.wu?60:90):c.rest)} else {const nx=slots(day).find(x=>setsToday(x.id).length<plan(x)); if(nx){exId=nx.id;const c2=coach(nx);startRest(Math.max(c2?c2.rest:120,120))} else {rest=null;$("restbox").hidden=true;toast("오늘 운동 끝! 수고했어요")}}
+  render();
+};
+$("undo").onclick=()=>{ if(!sess||!sess.sets.length){toast("취소할 세트가 없어요");return} const v=sess.sets.pop(); exId=v.ex; save("sessions/"+sess.id,sess); toast("취소: "+fmt(v.w)+"-"+v.r+"-"+v.q); render() };
+$("alts").onclick=ev=>{const b=ev.target.closest("[data-a]"); if(!b)return; const x=exOf(b.dataset.a); selG[day+"|"+x.grp]=x.id; pick[day+"|"+x.grp]=x.id; try{localStorage.setItem("liftlog:sel",JSON.stringify(selG))}catch(e){} exId=x.id; $("w").blur();$("r").blur(); render()};
+$("skw").onclick=()=>{ if(exId){skipWU[exId]=true;render()} };
+$("extra").onclick=()=>{ if(!exId)return; extra[exId]=(extra[exId]||0)+1; render() };
+$("copy").onclick=async()=>{ if(!sess||!sess.sets.length){toast("오늘 기록이 없어요");return}
+  const by={};for(const v of sess.sets)(by[v.ex]=by[v.ex]||[]).push(v);
+  const dn=(program.days.find(d=>d.id===sess.day)||{}).name;
+  const txt=sess.date+" "+dn+(sess.sleepLow?" (잠 부족)":"")+"\n"+Object.keys(by).map(k=>{const e=exOf(k)||{};return e.name+" ("+e.unit+"): "+by[k].map(v=>(v.wu?"W":"")+fmt(v.w)+"-"+v.r+"-"+v.q).join(", ")}).join("\n")+"\n(무게-횟수-RIR, 무게는 한쪽에 추가한 원판, W=웜업)";
+  try{await navigator.clipboard.writeText(txt);toast("복사됨. ChatGPT에 붙여넣으세요")}catch(x){toast("복사가 막혔어요. 최근 기록에서 길게 눌러 복사하세요")} };
+
+/* edit a logged set */
+let edit=null;
+function openEdit(sid,i){ const s=sessions.find(x=>x.id===sid); const v=s&&s.sets&&s.sets[i]; if(!v)return; edit={s,i};
+  $("shT").textContent=s.date+" · "+((exOf(v.ex)||{}).name||v.ex)+" · 세트 고치기";
+  $("ew").value=fmt(v.w);$("er").value=v.r;$("eq").value=v.q;$("ewu").checked=!!v.wu;$("sheet").hidden=false;$("ew").focus() }
+const closeEdit=()=>{edit=null;$("sheet").hidden=true};
+$("ecl").onclick=closeEdit;
+$("esv").onclick=()=>{ if(!edit)return; const v=edit.s.sets[edit.i], w=parseFloat($("ew").value), r=parseInt($("er").value,10), q=parseInt($("eq").value,10);
+  if(!(w>=0)||!(r>0)||!(q>=0)){toast("숫자를 확인해 주세요");return}
+  v.w=w;v.r=r;v.q=q; if($("ewu").checked)v.wu=true; else delete v.wu;
+  save("sessions/"+edit.s.id,edit.s); closeEdit(); toast("고쳤어요. 다음 세트 추천도 다시 계산했어요"); render() };
+$("edl").onclick=()=>{ if(!edit)return; edit.s.sets.splice(edit.i,1); save("sessions/"+edit.s.id,edit.s); closeEdit(); toast("세트 삭제"); render() };
+/* settings */
+$("cfg").onclick=ev=>{const d=ev.target.closest("[data-del]"),td=ev.target.closest("[data-tdel]");
+  if(d){program.ex=program.ex.filter(e=>e.id!==d.dataset.del);renderCfg()}
+  if(td){targets.items.splice(+td.dataset.tdel,1);renderCfg()}
+  if(ev.target.id==="addT"){(targets.items=targets.items||[]).push({ex:dayEx(day)[0]?dayEx(day)[0].id:program.ex[0].id,label:"새 목표",w:0,r:10,sets:3,rir:1});renderCfg()}};
+$("addEx").onclick=()=>{program.ex.push({id:"x"+Date.now().toString(36),day,name:"새 운동",sets:3,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:90,start:0});renderCfg()};
+$("saveCfg").onclick=async()=>{
+  const num=["sets","lo","hi","rir","inc","rest","start","w","r","wu"];
+  for(const tr of $("cfg").querySelectorAll("tr[data-id]")){const e=exOf(tr.dataset.id);for(const i of tr.querySelectorAll("[data-f]")){const f=i.dataset.f;e[f]=num.includes(f)?(parseFloat(i.value)||0):i.value.trim()} if(e.hi<e.lo)e.hi=e.lo}
+  for(const tr of $("cfg").querySelectorAll("tr[data-t]")){const t=targets.items[+tr.dataset.t];for(const i of tr.querySelectorAll("[data-f]")){const f=i.dataset.f;t[f]=num.includes(f)?(parseFloat(i.value)||0):i.value}}
+  await save("config/program",program); await save("config/targets",targets); toast("설정 저장됨"); render(); renderCfg() };
+
+/* ---------- backup ---------- */
+$("bk").onclick=async()=>{const txt=JSON.stringify({v:1,program,targets,sessions:LS.get("sessions")||{}});try{await navigator.clipboard.writeText(txt);toast("백업 복사됨 ("+Object.keys(LS.get("sessions")||{}).length+"회 기록)")}catch(e){$("bkt").value=txt;toast("아래 칸의 글을 직접 복사하세요")}};
+$("rs").onclick=()=>{try{const o=JSON.parse($("bkt").value);if(!o||!o.sessions)throw 0;LS.set("config/program",o.program);LS.set("config/targets",o.targets);LS.set("sessions",o.sessions);$("bkt").value="";useLocal();toast("복원 완료")}catch(e){toast("백업 글이 올바르지 않아요")}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+/* ---------- load ---------- */
+function useLocal(){ local=true; program=LS.get("config/program")||program; targets=LS.get("config/targets")||targets;
+  const all=LS.get("sessions")||{}; sessions=Object.values(all).sort((a,b)=>b.id<a.id?-1:1); $("st").textContent="이 폰에만 저장"; boot() }
+function boot(){ const tid=today(); const t=sessions.find(s=>s.date===tid); pickDay(t?t.day:suggestDay()) }
+render.ready=false;
+useLocal();
+day="LA"; render(); renderCfg();
+}
+</script>
+</body>
+</html>
