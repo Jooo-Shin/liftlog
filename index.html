@@ -394,13 +394,21 @@ $("rs").onclick=()=>{try{const o=JSON.parse($("bkt").value);if(!o||!o.sessions)t
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 $("surl").value=sheetUrl(); if(sheetUrl())$("sst").textContent="시트 연결됨";
 $("ssv").onclick=()=>{const u=$("surl").value.trim(); if(u&&!/^https:\/\/script\.google\.com\//.test(u)){toast("script.google.com 주소가 아니에요");return} try{localStorage.setItem("liftlog:sheetUrl",u)}catch(e){} $("sst").textContent=u?"시트 연결됨":"시트 연결 끊음"; toast("저장됨")};
-$("sall").onclick=()=>{ if(!sheetUrl()){toast("먼저 시트 주소를 저장하세요");return} LS.set("pending",Object.values(LS.get("sessions")||{}).map(s=>s.id)); $("sst").textContent="보내는 중…"; flushSync() };
+$("sall").onclick=()=>{ if(!sheetUrl()){toast("먼저 시트 주소를 저장하세요");return} LS.set("pending",Object.values(LS.get("sessions")||{}).filter(s=>!s.seed).map(s=>s.id)); $("sst").textContent="보내는 중…"; flushSync() };
 window.addEventListener("online",flushSync); setTimeout(flushSync,2000);
 /* ---------- load ---------- */
 function useLocal(){ local=true; program=LS.get("config/program")||program; targets=LS.get("config/targets")||targets;
   const all=LS.get("sessions")||{}; sessions=Object.values(all).sort((a,b)=>b.id<a.id?-1:1); $("st").textContent="이 폰에만 저장"; boot() }
 function boot(){ const tid=today(); const t=sessions.find(s=>s.date===tid); pickDay(t?t.day:suggestDay()) }
 render.ready=false;
+(function setup(){ const m=location.hash.match(/^#setup=([A-Za-z0-9_-]+)/); if(!m)return;
+  try{ const b=m[1].replace(/-/g,"+").replace(/_/g,"/"); const o=JSON.parse(decodeURIComponent(escape(atob(b))));
+    let nu=false; if(o.u&&/^https:\/\/script\.google\.com\//.test(o.u)&&localStorage.getItem("liftlog:sheetUrl")!==o.u){localStorage.setItem("liftlog:sheetUrl",o.u);nu=true}
+    if(sheetUrl()){$("surl").value=sheetUrl();$("sst").textContent="시트 연결됨"}
+    const all=LS.get("sessions")||{}; let n=0; (o.s||[]).forEach(x=>{ const k="sessions/"+x.id; if(!all[k]){all[k]=x;n++} }); LS.set("sessions",all);
+    if(nu||n) setTimeout(()=>toast("설정 완료: 시트 연결"+(n?", 지난 기록 "+n+"개 불러옴":"")),300);
+  }catch(e){ setTimeout(()=>toast("설정 링크를 읽지 못했어요"),300) }
+})();
 useLocal();
 day="LA"; render(); renderCfg();
 }
