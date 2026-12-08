@@ -96,7 +96,7 @@ td input,td select{width:100%;min-height:40px;border:1px solid var(--line);borde
 <div class="wrap">
   <div class="top"><h1>Lift log</h1><span class="st" id="st">불러오는 중…</span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
-  <label class="tog"><input type="checkbox" id="sleep"> 어젯밤 6시간 미만 잤음 (RIR 0까지 안 밀고, 쉬는 시간 +30초)</label>
+  <label class="tog"><input type="checkbox" id="sleep"> 어젯밤 잠 부족 (RIR 0 금지, GPT 12/02)</label>
 
   <section class="card hero" style="margin-top:12px" aria-live="polite">
     <div class="sn" id="sn"></div>
@@ -157,30 +157,41 @@ td input,td select{width:100%;min-height:40px;border:1px solid var(--line);borde
 <div class="toast" id="toast"></div>
 <script>
 {
-const DEF_PROGRAM={days:[{id:"LA",name:"Lower A"},{id:"UA",name:"Upper A"},{id:"LB",name:"Lower B"},{id:"UB",name:"Upper B"}],
+/* 프로그램: ChatGPT 코칭(Jeff Nippard PDF 기반) 최신 루틴 그대로. LA 11/29, UA 11/30, LB 11/21·11/01, UB 11/18.
+   쉬는 시간: GPT 메인 3분(펜듈럼 3–4분), RDL 3분, 로우·풀다운 2–3분, 레그컬 90초–2분, 고립·팔 60–90초.
+   RIR: GPT 11/03 1–3세트 RIR 2, 마지막 세트 RIR 1 / 7/27 복합운동은 실패 금지, 고립운동만 마지막 세트 0 허용.
+   올림폭(inc)은 GPT가 따로 정한 적 없음: 기계 원판·핀 한 칸 (Claude 임의). */
+const PROG_V=2;
+const DEF_PROGRAM={v:PROG_V,days:[{id:"LA",name:"Lower A"},{id:"UA",name:"Upper A"},{id:"LB",name:"Lower B"},{id:"UB",name:"Upper B"}],
 ex:[
-{id:"chest",day:"UA",name:"Chest Press (Nautilus)",sets:4,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:150,start:70},
-{id:"rowA",day:"UA",name:"Lever Row (한쪽)",sets:3,lo:10,hi:12,rir:1,inc:5,unit:"lb",rest:120,start:25},
-{id:"latA",day:"UA",name:"Lat Pulldown",sets:3,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:120,start:60},
-{id:"crunchA",day:"UA",name:"Cable Crunch",sets:2,lo:12,hi:15,rir:2,inc:10,unit:"lb",rest:75,start:0},
-{id:"pend",day:"LA",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,start:45},
-{id:"rdl",day:"LA",name:"RDL (한쪽)",sets:3,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:150,start:35},
-{id:"curlS",day:"LA",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
-{id:"curlSA",day:"LA",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
-{id:"extA",day:"LA",name:"Leg Extension",sets:2,lo:10,hi:15,rir:1,inc:10,unit:"lb",rest:90,start:0},
-{id:"shp",day:"UB",name:"Shoulder Press",sets:3,lo:8,hi:10,rir:1,inc:10,unit:"lb",rest:150,start:0},
-{id:"rowB",day:"UB",name:"Lever Row (한쪽)",sets:3,lo:10,hi:12,rir:1,inc:5,unit:"lb",rest:120,start:25},
-{id:"latB",day:"UB",name:"Lat Pulldown",sets:2,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:120,start:60},
-{id:"bcurl",day:"UB",name:"Barbell Curl (한쪽)",sets:2,lo:8,hi:12,rir:1,inc:2.5,unit:"lb",rest:90,start:0},
-{id:"tri",day:"UB",name:"Cable Triceps",sets:2,lo:10,hi:15,rir:1,inc:5,unit:"lb",rest:75,start:0},
-{id:"pendB",day:"LB",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,start:45},
-{id:"curlL",day:"LB",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
-{id:"curlSB",day:"LB",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:13,rir:1,inc:2.5,unit:"kg",rest:90,start:30},
-{id:"extB",day:"LB",name:"Leg Extension",sets:3,lo:10,hi:15,rir:1,inc:10,unit:"lb",rest:90,start:0},
-{id:"add",day:"LB",name:"Inner / Outer Thigh",sets:2,lo:12,hi:15,rir:1,inc:10,unit:"lb",rest:75,start:0}]};
-const DEF_TARGETS={note:"Claude 제안 (12/7), Joo 확인 전. 설정에서 바꿀 수 있음",items:[
-{ex:"pend",label:"3개월 (~3월 초)",w:45,r:10,sets:4,rir:1},
-{ex:"pend",label:"6개월 (~6월)",w:70,r:10,sets:1,rir:1}]};
+{id:"pend",day:"LA",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
+{id:"rdl",day:"LA",name:"RDL (한쪽)",sets:3,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,restMax:180,start:35,comp:1},
+{id:"curlSA",day:"LA",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:14,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
+{id:"curlS",day:"LA",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
+{id:"extA",day:"LA",name:"Leg Extension",sets:2,lo:12,hi:15,rir:1,inc:10,unit:"lb",rest:75,restMax:90,start:60},
+{id:"chest",day:"UA",name:"Chest Press (Nautilus)",sets:4,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:180,restMax:180,start:60,comp:1},
+{id:"rowA",day:"UA",grp:"로우",name:"Lever Row (한쪽)",sets:3,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:150,restMax:180,start:25,comp:1},
+{id:"crowA",day:"UA",grp:"로우",name:"Seated Cable Row",sets:3,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:150,restMax:180,start:50,comp:1},
+{id:"latA",day:"UA",name:"Lat Pulldown",sets:3,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:150,restMax:180,start:60,comp:1},
+{id:"bcurlA",day:"UA",name:"Barbell Curl (한쪽)",sets:2,lo:10,hi:15,rir:1,inc:2.5,unit:"lb",rest:75,restMax:90,start:0},
+{id:"triA",day:"UA",name:"Cable Triceps",sets:2,lo:10,hi:15,rir:1,inc:5,unit:"lb",rest:75,restMax:90,start:30},
+{id:"crunchA",day:"UA",name:"Cable Crunch (선택)",sets:2,lo:12,hi:15,rir:1,inc:10,unit:"lb",rest:60,restMax:90,start:0,opt:1},
+{id:"pendB",day:"LB",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
+{id:"rdlB",day:"LB",name:"RDL (한쪽)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,restMax:180,start:35,comp:1},
+{id:"curlL",day:"LB",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
+{id:"curlSB",day:"LB",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
+{id:"hipB",day:"LB",name:"Hip Thrust (선택)",sets:2,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:120,restMax:150,start:0,opt:1},
+{id:"shp",day:"UB",name:"Shoulder Press",sets:4,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:180,restMax:180,start:20,comp:1},
+{id:"crow",day:"UB",grp:"로우",name:"Seated Cable Row",sets:3,lo:8,hi:12,rir:1,inc:10,unit:"lb",rest:150,restMax:180,start:50,comp:1},
+{id:"rowB",day:"UB",grp:"로우",name:"Lever Row (한쪽)",sets:3,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:150,restMax:180,start:25,comp:1},
+{id:"latB",day:"UB",name:"Lat Pulldown",sets:3,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:150,restMax:180,start:60,comp:1},
+{id:"chestB",day:"UB",name:"Chest Press (Nautilus)",sets:2,lo:10,hi:12,rir:1,inc:10,unit:"lb",rest:150,restMax:180,start:60,comp:1},
+{id:"bcurl",day:"UB",name:"Barbell Curl (한쪽)",sets:2,lo:10,hi:15,rir:1,inc:2.5,unit:"lb",rest:75,restMax:90,start:0},
+{id:"tri",day:"UB",name:"Cable Triceps",sets:2,lo:10,hi:15,rir:1,inc:5,unit:"lb",rest:75,restMax:90,start:30}]};
+/* 목표: GPT가 정한 것만 (11/13 레버 로우 +25lb 3세트 합 30–36회, 11/06 케이블 로우 50lb 15회 되면 60lb). 펜듈럼 무게 목표는 GPT에 없음. */
+const DEF_TARGETS={v:PROG_V,note:"GPT 코칭에서 정한 목표만",items:[
+{ex:"rowA",label:"GPT 11/13: 3세트 합 30–36회",w:25,r:12,sets:3,rir:1},
+{ex:"crow",label:"GPT 11/06: 15회 되면 60lb",w:50,r:15,sets:3,rir:1}]};
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -223,9 +234,12 @@ function slots(d){ const out=[],seen={}; for(const e of dayEx(d)){ if(!e.grp){ou
 const setsToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&!s.wu):[]);
 const warmToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&s.wu):[]);
 let skipWU={};
-const WU_COMP=new Set(["pend","pendB","rdl","chest","shp"]), WU_ONE=new Set(["curlSA","curlSB","tri"]);
-/* Jeff Nippard 기준 (GPT 요약 7/27): 첫 복합운동 50%x8, 70%x5, 85%x2 / 두 번째 복합운동 1세트 / 고립운동은 기본 없음 (시티드 컬·케이블 삼두는 Joo 요청으로 1세트) */
-const nWU=e=>e.wu!=null&&e.wu!==""?+e.wu:(slots(e.day)[0]===e?3:(WU_COMP.has(e.id)||WU_ONE.has(e.id))?1:0);
+/* 웜업: GPT 10–11월 실제 지시 (Lower A 펜듈럼 2세트 11/05). [본세트 대비 비율, 횟수]. 바벨컬은 웜업 없음. */
+const WU={"Pendulum Squat (한쪽 원판)":[[0,14],[.75,8]],"Chest Press (Nautilus)":[[.6,12],[.85,7]],"Shoulder Press":[[0,15],[.5,8]],
+"RDL (한쪽)":[[.5,10]],"Lat Pulldown":[[.65,12]],"Seated Leg Curl":[[.65,15]],"Lying Leg Curl":[[.8,12]],"Cable Triceps":[[.65,13]],
+"Lever Row (한쪽)":[[0,13]],"Seated Cable Row":[[.8,12]],"Leg Extension":[[.65,12]]};
+const wuPat=e=>{ const p=WU[e.name]||[]; if(e.wu!=null&&e.wu!==""){const n=+e.wu; return n<=p.length?p.slice(0,n):p.concat(Array(n-p.length).fill([.6,10]))} return p };
+const nWU=e=>wuPat(e).length;
 const plan=e=>e.sets+(extra[e.id]||0);
 function lastSets(id){ for(const s of sessions){ if(sess&&s.id===sess.id)continue; const me=exOf(id); const x=(s.sets||[]).filter(v=>!v.wu&&(v.ex===id||(me&&exOf(v.ex)&&exOf(v.ex).name===me.name&&exOf(v.ex).unit===me.unit))); if(x.length)return {date:s.date,sets:x}} return null }
 const order=["LA","UA","LB","UB"];
@@ -235,35 +249,41 @@ function suggestDay(){ const w=WD[new Date().getDay()]; if(w)return w; const pre
 /* ---------- the coach ---------- */
 function coach(e){ const c=coachWork(e); const n=setsToday(e.id).length, k=warmToday(e.id).length, W=nWU(e);
   if(!c||n>0||k>=W||skipWU[e.id]) return c;
-  const P=W===1?[[.6,10]]:W===2?[[.5,8],[.75,4]]:[[.5,8],[.7,5],[.85,2]]; const pr=P[Math.min(k,P.length-1)];
+  const pr=wuPat(e)[k];
   const inc=+e.inc||5, w=Math.max(0,Math.round(c.w*pr[0]/inc)*inc);
-  return {w,r:pr[1],rir:3,rest:60,wu:true,why:"웜업 "+(k+1)+"/"+W+": 본세트 "+fmt(c.w)+"×"+c.r+"의 약 "+Math.round(pr[0]*100)+"%. 힘 빼고 가볍게 (진도 계산에는 안 들어감)."}; }
+  return {w,r:pr[1],rir:3,rest:60,wu:true,why:"웜업 "+(k+1)+"/"+W+": 본세트 "+fmt(c.w)+"×"+c.r+(pr[0]?"의 약 "+Math.round(pr[0]*100)+"%":", 원판 없이")+". GPT 웜업대로 가볍게 (진도 계산에는 안 들어감)."}; }
+/* 코치 규칙 출처 (GPT = ChatGPT 코칭 기록 날짜):
+   - 목표 RIR: 1–3세트 2, 마지막 세트 1 (GPT 11/03). 첫 본세트는 2–3개 남김 (GPT 10/10).
+   - 복합운동 실패(RIR 0) 금지, 고립운동은 마지막 세트만 0 허용 (GPT 7/27). 잠 부족한 날 RIR 0 금지 (GPT 12/02).
+   - 더블 프로그레션: 모든 세트가 범위 위쪽 + RIR 1–2면 다음에 무게 올림, 올린 직후 범위 아래쪽 횟수는 정상 (GPT 10/16, 11/05).
+   - 횟수가 범위 밑으로 떨어지면 그 자리에서 5–10% 내림 (GPT 7/27). 자세 무너지면 유지/내림 (GPT 11/05).
+   - 쉬는 시간은 GPT 범위 안: 기본값, 목표보다 힘들었으면 범위 최대. */
+function tRir(e,n){ return n>=plan(e)-1?1:2 }
 function coachWork(e){
-  const sleep=$("sleep").checked, tr=e.rir+(sleep?1:0), done=setsToday(e.id), n=done.length, inc=+e.inc||5;
+  const sleep=$("sleep").checked, done=setsToday(e.id), n=done.length, inc=+e.inc||5;
+  const cut=w=>Math.max(0,Math.min(w-inc,Math.round(w*0.925/inc)*inc));
+  const tr=tRir(e,n), zero=!e.comp&&n>=plan(e)-1&&!sleep;
+  const note=(sleep?" 잠 부족: RIR 0 금지.":zero?" 고립운동 마지막 세트라 RIR 0까지 가도 됨.":"");
   const mid=Math.round((e.lo+e.hi)/2);
   if(n===0){
     const L=lastSets(e.id);
-    if(!L) return {w:+e.start||0,r:mid,rir:tr,rest:e.rest,why:e.start?"첫 기록. 시작 무게로 "+mid+"회, RIR "+tr+"에 맞춰 보세요.":"첫 기록. 편한 무게로 "+mid+"회 하고 실제 무게를 적어 주세요."};
+    if(!L) return {w:+e.start||0,r:e.lo,rir:tr,rest:e.rest,why:(e.start?"첫 기록. 시작 무게로 ":"첫 기록. 편한 무게로 ")+e.lo+"–"+e.hi+"회, 2–3개 남기고 (GPT 10/10)."};
     const work=L.sets.slice(0,e.sets), top=L.sets[0];
-    const allHit=work.length>=e.sets && work.every(s=>s.r>=e.hi && s.q>=e.rir);
-    if(allHit && !sleep) return {w:top.w+inc,r:e.lo,rir:tr,rest:e.rest,why:L.date+"에 "+work.length+"세트 모두 "+e.hi+"회를 채움 → +"+fmt(inc)+" "+e.unit+", "+e.lo+"회부터."};
-    if(top.r<e.lo-1) return {w:Math.max(0,top.w-inc),r:mid,rir:tr,rest:e.rest,why:"지난번 첫 세트 "+top.r+"회로 범위("+e.lo+"–"+e.hi+") 밑 → 한 칸 내려서 다시."};
-    const r=Math.min(e.hi,Math.max(e.lo,top.r+(sleep?0:1)));
-    return {w:top.w,r,rir:tr,rest:e.rest,why:L.date+" 첫 세트 "+fmt(top.w)+"×"+top.r+(sleep?" → 잠 부족, 같은 무게·같은 횟수.":" → 같은 무게로 1회 더.")};
+    const allHit=work.length>=e.sets && work.every(s=>s.r>=e.hi && s.q>=1);
+    if(allHit) return {w:top.w+inc,r:e.lo,rir:tr,rest:e.rest,why:L.date+" "+work.length+"세트 모두 "+e.hi+"회 → +"+fmt(inc)+" "+e.unit+". 올린 직후 "+e.lo+"회 근처면 정상 (GPT 11/05)."+note};
+    if(top.r<e.lo) return {w:cut(top.w),r:mid,rir:tr,rest:e.rest,why:"지난번 첫 세트 "+top.r+"회로 범위("+e.lo+"–"+e.hi+") 밑 → 5–10% 내림 (GPT 7/27)."+note};
+    const r=Math.min(e.hi,Math.max(e.lo,top.r+1));
+    return {w:top.w,r,rir:tr,rest:e.rest,why:L.date+" 첫 세트 "+fmt(top.w)+"×"+top.r+" → 같은 무게로 횟수 늘리기, 모든 세트 "+e.hi+"회 되면 증량 (GPT 11/05)."+note};
   }
   if(n>=plan(e)) return null;
-  const L=done[n-1], rpi=e.lo>=10?3:2;
+  const L=done[n-1], ltr=tRir(e,n-1);
   let pred=L.r+L.q-tr-1, w=L.w, r, why, rs=e.rest;
   const say=L.r+"회 RIR "+L.q;
-  if(pred>e.hi){ w=L.w+inc; r=Math.min(e.hi,Math.max(e.lo,pred-rpi)); why=say+" → 여유 많음, +"+fmt(inc)+" "+e.unit+"." }
-  else if(pred<e.lo-1){ w=Math.max(0,L.w-inc); r=Math.min(e.hi,Math.max(e.lo,pred+rpi)); why=say+" → 범위 밑으로 떨어질 것 같아 −"+fmt(inc)+" "+e.unit+"." }
-  else { r=Math.min(e.hi,Math.max(e.lo,pred)); why=say+" → 같은 무게, 피로 감안 "+r+"회." }
-  if(L.q<=0){rs+=60;why+=" 실패 지점이었으니 +60초 쉬기."}
-  else if(L.q<tr){rs+=30;why+=" 목표 RIR보다 힘들었으니 +30초."}
-  else if(L.q>=tr+2){rs=Math.max(60,rs-15)}
-  if(sleep)rs+=30;
-  if(L.r<e.lo&&n>1&&done[n-2].r-L.r>=3){rs+=30}
-  return {w,r,rir:tr,rest:rs,why};
+  if(L.r<e.lo){ w=cut(L.w); r=mid; why=say+" → 범위 밑, 그 자리에서 5–10% 내림 (GPT 7/27)." }
+  else if(pred>e.hi+1){ w=L.w+inc; r=Math.min(e.hi,Math.max(e.lo,pred-3)); why=say+" → 너무 가벼움, +"+fmt(inc)+" "+e.unit+" (GPT처럼 첫 세트 보고 조절)." }
+  else { r=Math.min(e.hi,Math.max(e.lo,pred)); why=say+" → 같은 무게, RIR "+tr+"에 맞춰 "+r+"회. 횟수 억지로 맞추지 말고 RIR 기준 (GPT 11/03)." }
+  if(L.q<ltr||L.q<=0){ rs=e.restMax||e.rest; why+=" 목표보다 힘들었으니 쉬기 길게 ("+Math.round(rs/60*10)/10+"분, GPT 범위 최대)." }
+  return {w,r,rir:tr,rest:rs,why:why+note};
 }
 
 /* ---------- render ---------- */
@@ -386,7 +406,7 @@ $("cfg").onclick=ev=>{const d=ev.target.closest("[data-del]"),td=ev.target.close
 $("addEx").onclick=()=>{program.ex.push({id:"x"+Date.now().toString(36),day,name:"새 운동",sets:3,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:90,start:0});renderCfg()};
 $("saveCfg").onclick=async()=>{
   const num=["sets","lo","hi","rir","inc","rest","start","w","r","wu"];
-  for(const tr of $("cfg").querySelectorAll("tr[data-id]")){const e=exOf(tr.dataset.id);for(const i of tr.querySelectorAll("[data-f]")){const f=i.dataset.f;e[f]=num.includes(f)?(parseFloat(i.value)||0):i.value.trim()} if(e.hi<e.lo)e.hi=e.lo}
+  for(const tr of $("cfg").querySelectorAll("tr[data-id]")){const e=exOf(tr.dataset.id);for(const i of tr.querySelectorAll("[data-f]")){const f=i.dataset.f;e[f]=f==="wu"&&i.value.trim()===""?"":num.includes(f)?(parseFloat(i.value)||0):i.value.trim()} if(e.hi<e.lo)e.hi=e.lo}
   for(const tr of $("cfg").querySelectorAll("tr[data-t]")){const t=targets.items[+tr.dataset.t];for(const i of tr.querySelectorAll("[data-f]")){const f=i.dataset.f;t[f]=num.includes(f)?(parseFloat(i.value)||0):i.value}}
   await save("config/program",program); await save("config/targets",targets); toast("설정 저장됨"); render(); renderCfg() };
 
@@ -399,7 +419,7 @@ $("ssv").onclick=()=>{const u=$("surl").value.trim(); if(u&&!/^https:\/\/script\
 $("sall").onclick=()=>{ if(!sheetUrl()){toast("먼저 시트 주소를 저장하세요");return} LS.set("pending",Object.values(LS.get("sessions")||{}).filter(s=>!s.seed).map(s=>s.id)); $("sst").textContent="보내는 중…"; flushSync() };
 window.addEventListener("online",flushSync); setTimeout(flushSync,2000);
 /* ---------- load ---------- */
-function useLocal(){ local=true; program=LS.get("config/program")||program; targets=LS.get("config/targets")||targets;
+function useLocal(){ local=true; program=LS.get("config/program")||program; targets=LS.get("config/targets")||targets; if((program.v||0)<PROG_V){LS.set("config/program_old",program);program=DEF_PROGRAM;LS.set("config/program",program)} if((targets.v||0)<PROG_V){targets=DEF_TARGETS;LS.set("config/targets",targets)}
   const all=LS.get("sessions")||{}; sessions=Object.values(all).sort((a,b)=>b.id<a.id?-1:1); $("st").textContent="이 폰에만 저장"; boot() }
 function boot(){ const tid=today(); const t=sessions.find(s=>s.date===tid); pickDay(t?t.day:suggestDay()) }
 render.ready=false;
