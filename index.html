@@ -162,10 +162,10 @@ td input,td select{width:100%;min-height:40px;border:1px solid var(--line);borde
    쉬는 시간: GPT 메인 3분(펜듈럼 3–4분), RDL 3분, 로우·풀다운 2–3분, 레그컬 90초–2분, 고립·팔 60–90초.
    RIR: GPT 11/03 1–3세트 RIR 2, 마지막 세트 RIR 1 / 7/27 복합운동은 실패 금지, 고립운동만 마지막 세트 0 허용.
    올림폭(inc)은 GPT가 따로 정한 적 없음: 기계 원판·핀 한 칸 (Claude 임의). */
-const PROG_V=3;
+const PROG_V=4;
 const DEF_PROGRAM={v:PROG_V,days:[{id:"LA",name:"Lower A"},{id:"UA",name:"Upper A"},{id:"LB",name:"Lower B"},{id:"UB",name:"Upper B"}],
 ex:[
-{id:"pend",day:"LA",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
+{id:"pend",day:"LA",name:"Pendulum Squat (양쪽 합)",sets:4,lo:8,hi:12,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
 {id:"rdl",day:"LA",name:"RDL (한쪽)",sets:3,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,restMax:180,start:35,comp:1},
 {id:"curlSA",day:"LA",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:14,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
 {id:"curlS",day:"LA",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
@@ -177,7 +177,7 @@ ex:[
 {id:"bcurlA",day:"UA",name:"Barbell Curl (한쪽)",sets:2,lo:10,hi:15,rir:1,inc:2.5,unit:"lb",rest:75,restMax:90,start:0},
 {id:"triA",day:"UA",name:"Cable Triceps",sets:2,lo:10,hi:15,rir:1,inc:5,unit:"lb",rest:75,restMax:90,start:30},
 {id:"crunchA",day:"UA",name:"Cable Crunch (선택)",sets:2,lo:12,hi:15,rir:1,inc:10,unit:"lb",rest:60,restMax:90,start:0,opt:1},
-{id:"pendB",day:"LB",name:"Pendulum Squat (한쪽 원판)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
+{id:"pendB",day:"LB",name:"Pendulum Squat (양쪽 합)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:210,restMax:240,start:45,comp:1},
 {id:"rdlB",day:"LB",name:"RDL (한쪽)",sets:4,lo:8,hi:10,rir:1,inc:5,unit:"lb",rest:180,restMax:180,start:35,comp:1},
 {id:"curlL",day:"LB",grp:"레그컬",name:"Lying Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
 {id:"curlSB",day:"LB",grp:"레그컬",name:"Seated Leg Curl",sets:3,lo:10,hi:12,rir:1,inc:2.5,unit:"kg",rest:90,restMax:120,start:30},
@@ -237,7 +237,7 @@ const setsToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&!s.wu):[]);
 const warmToday=id=>(sess?sess.sets.filter(s=>s.ex===id&&s.wu):[]);
 let skipWU={};
 /* 웜업: GPT 10–11월 실제 지시 (Lower A 펜듈럼 2세트 11/05). [본세트 대비 비율, 횟수]. 바벨컬은 웜업 없음. */
-const WU={"Pendulum Squat (한쪽 원판)":[[0,14],[.75,8]],"Chest Press (Nautilus)":[[.6,12],[.85,7]],"Shoulder Press":[[0,15],[.5,8]],
+const WU={"Pendulum Squat (양쪽 합)":[[0,14],[.75,8]],"Chest Press (Nautilus)":[[.6,12],[.85,7]],"Shoulder Press":[[0,15],[.5,8]],
 "RDL (한쪽)":[[.5,10]],"Lat Pulldown":[[.65,12]],"Seated Leg Curl":[[.65,15]],"Lying Leg Curl":[[.8,12]],"Cable Triceps":[[.65,13]],
 "Lever Row (양쪽 합)":[[0,13]],"Seated Cable Row":[[.8,12]],"Leg Extension":[[.65,12]]};
 const wuPat=e=>{ const p=WU[e.name]||[]; if(e.wu!=null&&e.wu!==""){const n=+e.wu; return n<=p.length?p.slice(0,n):p.concat(Array(n-p.length).fill([.6,10]))} return p };
@@ -303,7 +303,7 @@ function render(){
   if(c){
     $("sn").textContent=c.wu?"웜업 "+(warmToday(e.id).length+1)+" / "+nWU(e)+" (본세트 전)":"다음: "+(n+1)+"세트 / "+plan(e);
     $("big").innerHTML=`${esc(fmt(c.w))}<small>${esc(e.unit)}</small><span class="x">×</span>${c.r}`;
-    $("meta").innerHTML=`${/한쪽/.test(e.name)?`<span><b>한쪽</b> 기준</span>`:""}${c.wu?`<span><b>웜업</b></span>`:`<span>RIR <b>${c.rir}</b></span><span>범위 <b>${e.lo}–${e.hi}회</b></span>`}`;
+    $("meta").innerHTML=`${/한쪽/.test(e.name)?`<span><b>한쪽</b> 기준</span>`:/양쪽/.test(e.name)?`<span><b>양쪽 합</b> 기준</span>`:""}${c.wu?`<span><b>웜업</b></span>`:`<span>RIR <b>${c.rir}</b></span><span>범위 <b>${e.lo}–${e.hi}회</b></span>`}`;
     $("why").textContent=c.why;
     if(document.activeElement!==$("w")&&document.activeElement!==$("r")){$("w").value=fmt(c.w);$("r").value=c.r}
     rirSel=c.rir;
